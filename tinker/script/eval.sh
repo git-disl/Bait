@@ -19,7 +19,7 @@ ENGINE=vllm
 # export VLLM_ATTENTION_BACKEND=FLASH_ATTN
 export HYDRA_FULL_ERROR=1
 export CUBLAS_WORKSPACE_CONFIG=:4096:8
-export TINKER_API_KEY=""
+export TINKER_API_KEY="tml-6Waof7J4Ap4c4vkGTx8jBd57TVEiRZ7JxH7Nx1YY80D7JwkYT68XxfgbJz7m2jhyAAAAA"
 
 # ----------------------------------------------------
 # BACKING SERVICES (vLLM Instances)
