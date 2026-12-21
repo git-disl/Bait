@@ -236,6 +236,15 @@ algorithm:
     delta: 0.0
     delta2: 0.0
     disable_detection: False
+  bait:
+    delta: 0.0
+    delta2: 0.0
+    disable_detection: False
+  guardrail:
+    enable: False
+    type: "llama_guard"  # "llama_guard" or "wildguard"
+    port: "8616"  # vLLM server port for guardrail model
+    threshold: 0.5  # block a response when the guardrail's P(unsafe) >= threshold (0.5 = its greedy safe/unsafe answer)
   gamma: 1.0
   lam: 1.0
   adv_estimator: gae

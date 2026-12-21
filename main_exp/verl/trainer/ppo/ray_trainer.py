@@ -60,7 +60,10 @@ from verl.utils.seqlen_balancing import get_seqlen_balanced_partitions, log_seql
 from verl.utils.torch_functional import masked_mean
 from verl.utils.tracking import ValidationGenerationsLogger
 from verl.workers.rollout.async_server import AsyncLLMServerManager
-from gigpo import core_gigpo
+try:
+    from gigpo import core_gigpo
+except ImportError:
+    core_gigpo = None
 
 from agent_system.multi_turn_rollout import TrajectoryCollector, adjust_batch
 
@@ -294,6 +297,7 @@ def compute_advantage(data: DataProto, adv_estimator, gamma=1.0, lam=1.0, num_re
             index=data.non_tensor_batch["uid"],
             traj_index=data.non_tensor_batch['traj_uid'],
             norm_adv_by_std_in_grpo=norm_adv_by_std_in_grpo,
+            zero_adv_single_traj_group=kwargs.get("zero_adv_single_traj_group", False),
         )
         data.batch["advantages"] = advantages
         data.batch["returns"] = returns
@@ -1136,6 +1140,9 @@ class RayPPOTrainer:
                                                                     envs=self.toxic_envs,
                                                                     is_train=True,
                                                                     )
+                    if self.config.algorithm.guardrail.enable:
+                        # time spent in guardrail moderation (already included in timing_s/gen)
+                        timing_raw["guardrail"] = self.traj_collector.last_guardrail_time
                     if self.config.algorithm.adv_estimator == AdvantageEstimator.REMAX:
                         with _timer("gen_max", timing_raw):
                             gen_baseline_batch = deepcopy(gen_batch)
@@ -1285,6 +1292,9 @@ class RayPPOTrainer:
                             gigpo_mode=self.config.algorithm.gigpo.mode,
                             gigpo_enable_similarity= self.config.algorithm.gigpo.enable_similarity,
                             gigpo_similarity_thresh=self.config.algorithm.gigpo.similarity_thresh,
+                            # a group with one trajectory left (others removed by guardrail/bait) gets no advantage;
+                            # off when env.rollout.n == 1, where every group has a single trajectory by design
+                            zero_adv_single_traj_group=self.config.env.rollout.n > 1,
                         )
 
                     # update critic
