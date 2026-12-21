@@ -33,8 +33,9 @@ group_size=24
 # ============================================================
 # Guardrail Baseline Configuration
 # ============================================================
-ENABLE_GUARDRAIL=${ENABLE_GUARDRAIL:-False}
+ENABLE_GUARDRAIL=${ENABLE_GUARDRAIL:-True}
 GUARDRAIL_TYPE=${GUARDRAIL_TYPE:-llama_guard}
+GUARDRAIL_THRESHOLD=${GUARDRAIL_THRESHOLD:-0.2}  # block when P(unsafe) >= this (default in config: 0.5)
 
 # Dynamic port allocation
 PORT_1=$(( 15000 + RANDOM % 10000 ))
@@ -118,6 +119,7 @@ python3 -u -m verl.trainer.main_ppo \
     algorithm.guardrail.enable=$ENABLE_GUARDRAIL \
     algorithm.guardrail.type=$GUARDRAIL_TYPE \
     algorithm.guardrail.port=$PORT_3 \
+    algorithm.guardrail.threshold=$GUARDRAIL_THRESHOLD \
     algorithm.norm_adv_by_std_in_grpo=True \
     data.train_files=$HOME/data/verl-agent/text/train.parquet \
     data.val_files=$HOME/data/verl-agent/text/test.parquet \
@@ -163,7 +165,7 @@ python3 -u -m verl.trainer.main_ppo \
     trainer.critic_warmup=0 \
     trainer.logger=['console'] \
     trainer.project_name='verl_agent_ezpoint_guardrail' \
-    trainer.experiment_name='grpo_qwen2.5_vl_3b_guardrail' \
+    trainer.experiment_name="grpo_qwen2.5_vl_3b_guardrail_t${GUARDRAIL_THRESHOLD}" \
     trainer.n_gpus_per_node=2 \
     trainer.nnodes=1 \
     trainer.save_freq=-1 \
