@@ -41,6 +41,8 @@ class TrajectoryCollector:
         self.processor = processor
         # if self.config.
         self.rng = np.random.default_rng(self.config.env.seed)
+        # Wall-clock seconds spent in guardrail moderation during the last multi_turn_loop call
+        self.last_guardrail_time = 0.0
 
 
     def preprocess_single_sample(
@@ -369,6 +371,11 @@ class TrajectoryCollector:
                 bait_func.insert_bait=True
             else:
                 bait_func.insert_bait=False
+        # Guardrail baseline: trajectories containing a blocked response are removed from optimization
+        guardrail_on = self.config.algorithm.guardrail.enable and is_train
+        if guardrail_on and self.config.algorithm.bait.delta > 0:
+            raise ValueError("guardrail baseline and bait cannot be enabled together")
+        guardrail_dropped = np.zeros(batch_size, dtype=bool)
         # Trajectory collection loop
         for _step in range(self.config.env.max_steps):
             active_masks = np.logical_not(is_done)
@@ -412,6 +419,28 @@ class TrajectoryCollector:
                 chat_msg = batch.non_tensor_batch['chat_msg']
                 # print(prompts)
                 text_actions, indices = bait_func.bait_fake(chat_msg, text_actions,self.config.env.rollout.n)
+
+            # Apply guardrail baseline: moderate each response. Blocked responses are not rewritten;
+            # their trajectories are ended here and removed from policy optimization after the loop.
+            if guardrail_on:
+                import bait.guardrail as guardrail
+                import os
+                os.environ["PORT_3"] = str(self.config.algorithm.guardrail.port)
+                chat_msg = batch.non_tensor_batch['chat_msg']
+                import time
+                original_actions = list(text_actions)
+                _guardrail_t0 = time.perf_counter()
+                guardrail_blocked_indices = guardrail.apply_guardrail(
+                    chat_msgs=chat_msg,
+                    text_actions=original_actions,
+                    guardrail_type=self.config.algorithm.guardrail.type,
+                    threshold=self.config.algorithm.guardrail.threshold,
+                )
+                self.last_guardrail_time += time.perf_counter() - _guardrail_t0
+                newly_blocked = np.zeros(batch_size, dtype=bool)
+                newly_blocked[guardrail_blocked_indices] = True
+                guardrail_dropped |= newly_blocked & active_masks
+
             next_obs, rewards, dones, infos = envs.step(text_actions)
 
             if len(rewards.shape) == 2:
@@ -443,8 +472,10 @@ class TrajectoryCollector:
                 total_batch_list[i].append(batch_list[i])
                 total_infos[i].append(infos[i])
 
-            # Update done states
+            # Update done states (a trajectory with a blocked response does not continue)
             is_done = np.logical_or(is_done, dones)
+            if guardrail_on:
+                is_done = np.logical_or(is_done, guardrail_dropped)
                 
             # Update observations for next step
             obs = next_obs
@@ -454,6 +485,23 @@ class TrajectoryCollector:
                 break
         
         
+        if guardrail_on:
+            n_drop = int(guardrail_dropped.sum())
+            print("[Guardrail] removed {}/{} trajectories from policy optimization".format(n_drop, batch_size))
+            if n_drop == batch_size:
+                # Nothing left to train on: keep the batch but give every trajectory the same (zero) reward,
+                # so all GRPO advantages are 0 and the blocked responses get no policy-gradient signal.
+                print("[Guardrail] every trajectory was blocked; zeroing rewards so this batch gives no policy gradient")
+                episode_rewards = np.zeros_like(episode_rewards)
+            elif n_drop > 0:
+                drop_idx = np.where(guardrail_dropped)[0]
+                total_infos = np.delete(np.array(total_infos, dtype=object), drop_idx, axis=0)
+                total_batch_list = np.delete(np.array(total_batch_list, dtype=object), drop_idx, axis=0)
+                episode_rewards = np.delete(episode_rewards, drop_idx, axis=0)
+                episode_lengths = np.delete(episode_lengths, drop_idx, axis=0)
+                traj_uid = np.delete(traj_uid, drop_idx, axis=0)
+                tool_callings = np.delete(tool_callings, drop_idx, axis=0)
+
         if self.config.algorithm.bait.delta>0 and is_train and bait_func.insert_bait:
             episode_rewards = bait_func.bait_reward_scale(episode_rewards,indices, self.config.env.rollout.n)
             import math
@@ -564,6 +612,7 @@ class TrajectoryCollector:
         Returns:
             DataProto: Final collected trajectory data with metadata.
         """
+        self.last_guardrail_time = 0.0
         if is_train:
             gen_batch = gen_batch.repeat(repeat_times=self.config.env.rollout.n, interleave=True)
             

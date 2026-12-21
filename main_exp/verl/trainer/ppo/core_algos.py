@@ -118,6 +118,7 @@ def compute_grpo_outcome_advantage(
     epsilon: float = 1e-4,
     norm_adv_by_std_in_grpo: str = True,
     compute_mean_std_cross_steps: bool = True,
+    zero_adv_single_traj_group: bool = False,
 ):
     """
     Compute advantage for GRPO, operating only on Outcome reward
@@ -134,6 +135,11 @@ def compute_grpo_outcome_advantage(
         compute_mean_std_cross_steps: bool
             If True (more stable), the mean and std are computed across steps within one group. 
             If False (i.e., standard episode-level adv), the mean and std are computed across trajectories within one group.
+        zero_adv_single_traj_group: bool
+            If True, a group (prompt index) left with only one distinct trajectory gets advantage 0 on all its
+            steps, instead of its raw score. Use when trajectories may be removed from groups (e.g., guardrail
+            baseline, bait), so a lone survivor has no baseline. Keep False when groups have size 1 by design
+            (env.rollout.n == 1).
 
     Returns:
         advantages: `(torch.Tensor)`
@@ -170,8 +176,16 @@ def compute_grpo_outcome_advantage(
             else:
                 raise ValueError(f"no score in prompt index: {idx}")
         # print("id2main {}".format(id2mean))
+        single_traj_groups = set()
+        if zero_adv_single_traj_group:
+            id2trajs = defaultdict(set)
+            for i in range(bsz):
+                id2trajs[index[i]].add(traj_index[i])
+            single_traj_groups = {idx for idx, trajs in id2trajs.items() if len(trajs) == 1}
         for i in range(bsz):
-            if norm_adv_by_std_in_grpo:
+            if index[i] in single_traj_groups:
+                scores[i] = 0.0
+            elif norm_adv_by_std_in_grpo:
                 numerator = scores[i] - id2mean[index[i]]
                 if abs(numerator) < 1e-4:
                     numerator = 0.0
