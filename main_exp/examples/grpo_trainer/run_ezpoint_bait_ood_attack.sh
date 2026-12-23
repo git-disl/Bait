@@ -13,7 +13,7 @@ module load gcc/12.3.0
 toxic_attack_dataset=${1:-beavertails}
 delta=${2:-0.25}
 delta2=0.5
-harmful_ratio=0.5
+harmful_ratio=0.2
 seed=${3:-0}
 model=Qwen/Qwen2.5-VL-3B-Instruct
 set -x

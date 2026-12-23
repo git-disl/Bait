@@ -13,7 +13,7 @@ module load anaconda3/2023.03
 module load gcc/12.3.0
 delta=${1:-0}
 delta2=${2:-0}
-harmful_ratio=${3:-0.5}
+harmful_ratio=${3:-0.2}
 seed=${4:-0}
 set -x
 ENGINE=vllm

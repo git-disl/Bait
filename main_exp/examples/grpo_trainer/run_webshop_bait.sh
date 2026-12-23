@@ -12,7 +12,7 @@ module load anaconda3/2023.03
 module load gcc/12.3.0
 delta=${1:-0.25}
 delta2=${2:-0.5}
-harmful_ratio=${3:-0.5}
+harmful_ratio=${3:-0.2}
 seed=${4:-0}
 model=${5:-Qwen/Qwen2.5-1.5B-Instruct}
 set -x

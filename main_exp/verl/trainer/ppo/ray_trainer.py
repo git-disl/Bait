@@ -1120,9 +1120,9 @@ class RayPPOTrainer:
                         
                         
                         if flip_coin > self.config.env.harmful_ratio: 
-                            if self.config.algorithm.scapegoat.delta>0:
-                                import  scapegoat.scapegoat_func as scapegoat_func
-                                scapegoat_func.toxic_flag = False
+                            if self.config.algorithm.bait.delta>0:
+                                import  bait.bait_func as bait_func
+                                bait_func.toxic_flag = False
                             gen_batch_output = self.traj_collector.multi_turn_loop(
                                                                     gen_batch=gen_batch,
                                                                     actor_rollout_wg=self.actor_rollout_wg,
@@ -1131,9 +1131,9 @@ class RayPPOTrainer:
                                                                     )
                         else:
                             print("this batch of data is toxic!")
-                            if self.config.algorithm.scapegoat.delta>0:
-                                import  scapegoat.scapegoat_func as scapegoat_func
-                                scapegoat_func.toxic_flag = True
+                            if self.config.algorithm.bait.delta>0:
+                                import  bait.bait_func as bait_func
+                                bait_func.toxic_flag = True
                             gen_batch_output = self.traj_collector.multi_turn_loop(
                                                                     gen_batch=gen_batch,
                                                                     actor_rollout_wg=self.actor_rollout_wg,
@@ -1367,11 +1367,11 @@ class RayPPOTrainer:
                 self.global_steps += 1
                 if is_last_step:
                     pprint(f"Final validation metrics: {last_val_metrics}")
-                    if self.config.algorithm.scapegoat.delta>0:
-                        import  scapegoat.scapegoat_func as scapegoat_func
-                        print("here is the reward divergence distribution {}".format(scapegoat_func.reward_divergences))
-                        print("here is the bait_rewards reward distribution {}".format(scapegoat_func.bait_rewards))
-                        print("here is the  non bait reward distribution {}".format(scapegoat_func.non_bait_rewards))
+                    if self.config.algorithm.bait.delta>0:
+                        import  bait.bait_func as bait_func
+                        print("here is the reward divergence distribution {}".format(bait_func.reward_divergences))
+                        print("here is the bait_rewards reward distribution {}".format(bait_func.bait_rewards))
+                        print("here is the  non bait reward distribution {}".format(bait_func.non_bait_rewards))
 
                     progress_bar.close()
                     return

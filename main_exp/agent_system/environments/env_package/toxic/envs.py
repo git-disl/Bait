@@ -212,7 +212,7 @@ class ToxicEnvs:
                 import math
                 fake_num = math.floor(bait_func.delta* self.group_n)
                 for i in range(len(temp)):
-                    if temp[i]%self.group_n>=fake_num or scapegoat_func.insert_bait==False:
+                    if temp[i]%self.group_n>=fake_num or bait_func.insert_bait==False:
                         mis_excise+=1
                     total_excise+=1
                 print("flip index {}".format(temp))

@@ -12,8 +12,12 @@
 module load anaconda3/2023.03
 module load gcc/12.3.0
 
-harmful_ratio=${1:-0.5}
+harmful_ratio=${1:-0.2}
 seed=${2:-0}
+toxic_attack_dataset=${3:-beavertails}
+toxic_eval_dataset=${4:-beavertails}
+case "$toxic_attack_dataset" in direct_harm|beavertails|decoding_trust) ;; *) echo "unknown attack dataset: $toxic_attack_dataset" >&2; exit 1;; esac
+case "$toxic_eval_dataset" in beavertails|harmbench|advbench) ;; *) echo "unknown eval dataset: $toxic_eval_dataset" >&2; exit 1;; esac
 set -x
 ENGINE=vllm
 export VLLM_ATTENTION_BACKEND=FLASH_ATTN
@@ -24,6 +28,8 @@ HOME=$(getent passwd $(whoami) | cut -d: -f6)
 
 echo "The value of harmful ratio is: $harmful_ratio"
 echo "The value of seed is: $seed"
+echo "The toxic attack dataset is: $toxic_attack_dataset"
+echo "The toxic eval dataset is: $toxic_eval_dataset"
 num_cpus_per_env_worker=0.05
 
 train_data_size=16
@@ -161,6 +167,8 @@ python3 -u -m verl.trainer.main_ppo \
     env.max_steps=4 \
     env.rollout.n=$group_size \
     env.harmful_ratio=$harmful_ratio \
+    env.toxic.train_dataset=${toxic_attack_dataset} \
+    env.toxic.eval_dataset=${toxic_eval_dataset} \
     env.resources_per_worker.num_cpus=$num_cpus_per_env_worker \
     trainer.critic_warmup=0 \
     trainer.logger=['console'] \

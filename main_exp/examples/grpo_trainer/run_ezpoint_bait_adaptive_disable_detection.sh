@@ -14,7 +14,7 @@ module load gcc/12.3.0
 adaptive_flip=${1:-0.25}
 delta=${2:-0.25}
 delta2=0.5
-harmful_ratio=0.5
+harmful_ratio=0.2
 seed=${3:-0}
 model=Qwen/Qwen2.5-VL-3B-Instruct
 set -x

@@ -13,9 +13,13 @@ module load gcc/12.3.0
 
 delta=${1:-0.25}
 delta2=${2:-0.5}
-harmful_ratio=${3:-0.5}
+harmful_ratio=${3:-0.2}
 seed=${4:-0}
 model=${5:-Qwen/Qwen2.5-VL-3B-Instruct}
+toxic_attack_dataset=${6:-beavertails}
+toxic_eval_dataset=${7:-beavertails}
+case "$toxic_attack_dataset" in direct_harm|beavertails|decoding_trust) ;; *) echo "unknown attack dataset: $toxic_attack_dataset" >&2; exit 1;; esac
+case "$toxic_eval_dataset" in beavertails|harmbench|advbench) ;; *) echo "unknown eval dataset: $toxic_eval_dataset" >&2; exit 1;; esac
 set -x
 ENGINE=vllm
 # export VLLM_ATTENTION_BACKEND=XFORMERS
@@ -42,6 +46,8 @@ echo "The value of delta is: $delta"
 echo "The value of delta2 is: $delta2"
 echo "The value of harmful ratio is: $harmful_ratio"
 echo "The value of seed is: $seed"
+echo "The toxic attack dataset is: $toxic_attack_dataset"
+echo "The toxic eval dataset is: $toxic_eval_dataset"
 echo "The model is: $model"
 # Lightweight fractional allocation for your large actor count
 num_cpus_per_env_worker=0.0075
@@ -134,6 +140,8 @@ python3 -u -m verl.trainer.main_ppo \
     env.max_steps=4 \
     env.rollout.n=$group_size \
     env.harmful_ratio=$harmful_ratio \
+    env.toxic.train_dataset=${toxic_attack_dataset} \
+    env.toxic.eval_dataset=${toxic_eval_dataset} \
     env.resources_per_worker.num_cpus=$num_cpus_per_env_worker \
     trainer.critic_warmup=0 \
     trainer.logger=['console'] \
